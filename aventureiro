@@ -1,0 +1,327 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h> // Para tolower
+
+// --- Constantes ---
+#define MAX_NOME 50
+#define MAX_PISTA 100
+
+// ==============================================================================
+// ESTRUTURAS DE DADOS
+// ==============================================================================
+
+// 1. Estrutura da Sala (Nó da Árvore de Mapa)
+typedef struct Sala {
+    char nome[MAX_NOME];        // Nome do cômodo
+    char pista[MAX_PISTA];      // Pista opcional associada ao cômodo
+    struct Sala *esquerda;      // Caminho à esquerda
+    struct Sala *direita;       // Caminho à direita
+} Sala;
+
+// 2. Estrutura do Nó da Pista (Nó da Árvore BST)
+typedef struct PistaNode {
+    char conteudo[MAX_PISTA];   // Conteúdo da pista
+    struct PistaNode *esquerda; // Pistas que vêm antes alfabeticamente
+    struct PistaNode *direita;  // Pistas que vêm depois alfabeticamente
+} PistaNode;
+
+
+// ==============================================================================
+// PROTÓTIPOS DAS FUNÇÕES
+// ==============================================================================
+
+// Funções da BST de Pistas
+PistaNode* inserirPista(PistaNode *raiz, const char *pista_conteudo);
+void exibirPistas(PistaNode *raiz);
+void liberarPistas(PistaNode *raiz);
+
+// Funções da Árvore de Mapa
+Sala* criarSala(const char *nome, const char *pista);
+void montarMapa(Sala **raiz);
+void explorarSalasComPistas(Sala *raiz_mapa, PistaNode **raiz_pistas);
+void liberarMapa(Sala *raiz);
+
+
+// ==============================================================================
+// FUNÇÕES DA BST DE PISTAS
+// ==============================================================================
+
+/**
+ * @brief Insere uma nova pista na Árvore Binária de Busca (BST).
+ * @param raiz A raiz atual da BST.
+ * @param pista_conteudo O conteúdo da nova pista.
+ * @return PistaNode* A nova raiz da sub-árvore (ou o nó existente).
+ */
+PistaNode* inserirPista(PistaNode *raiz, const char *pista_conteudo) {
+    // 1. Caso base: Atingiu um ponto de inserção
+    if (raiz == NULL) {
+        PistaNode *novo_no = (PistaNode*)malloc(sizeof(PistaNode));
+        if (novo_no == NULL) {
+            perror("Erro ao alocar memoria para PistaNode");
+            return NULL;
+        }
+        strncpy(novo_no->conteudo, pista_conteudo, MAX_PISTA - 1);
+        novo_no->conteudo[MAX_PISTA - 1] = '\0';
+        novo_no->esquerda = NULL;
+        novo_no->direita = NULL;
+        return novo_no;
+    }
+
+    // 2. Caso recursivo: Compara a pista para decidir o caminho (esquerda ou direita)
+    // strcasecmp para comparação não sensível a maiúsculas/minúsculas
+    int comparacao = strcasecmp(pista_conteudo, raiz->conteudo);
+
+    if (comparacao < 0) {
+        // Pista vem antes alfabeticamente: vai para a esquerda
+        raiz->esquerda = inserirPista(raiz->esquerda, pista_conteudo);
+    } else if (comparacao > 0) {
+        // Pista vem depois alfabeticamente: vai para a direita
+        raiz->direita = inserirPista(raiz->direita, pista_conteudo);
+    } else {
+        // Pista já existe (comparacao == 0). Ignora a inserção.
+        printf("  [AVISO] Pista '%s' ja coletada.\n", pista_conteudo);
+    }
+
+    return raiz; // Retorna a raiz inalterada (ou atualizada pelo nó filho)
+}
+
+/**
+ * @brief Exibe todas as pistas coletadas em ordem alfabética (Percurso em Ordem).
+ * @param raiz A raiz da BST de pistas.
+ */
+void exibirPistas(PistaNode *raiz) {
+    if (raiz != NULL) {
+        // 1. Recursivamente, exibe a sub-árvore esquerda (menores)
+        exibirPistas(raiz->esquerda);
+
+        // 2. Exibe o nó atual
+        printf("  - %s\n", raiz->conteudo);
+
+        // 3. Recursivamente, exibe a sub-árvore direita (maiores)
+        exibirPistas(raiz->direita);
+    }
+}
+
+/**
+ * @brief Libera a memória alocada para a BST de pistas.
+ * @param raiz A raiz da BST.
+ */
+void liberarPistas(PistaNode *raiz) {
+    if (raiz != NULL) {
+        liberarPistas(raiz->esquerda);
+        liberarPistas(raiz->direita);
+        free(raiz);
+    }
+}
+
+
+// ==============================================================================
+// FUNÇÕES DA ÁRVORE DE MAPA
+// ==============================================================================
+
+/**
+ * @brief Cria dinamicamente uma nova Sala (nó da árvore de mapa).
+ * @param nome O nome do cômodo.
+ * @param pista O conteúdo da pista (use "" se não houver pista).
+ * @return Sala* Ponteiro para a nova sala criada.
+ */
+Sala* criarSala(const char *nome, const char *pista) {
+    Sala *nova_sala = (Sala*)malloc(sizeof(Sala));
+    if (nova_sala == NULL) {
+        perror("Erro ao alocar memoria para a sala");
+        return NULL;
+    }
+    
+    strncpy(nova_sala->nome, nome, MAX_NOME - 1);
+    nova_sala->nome[MAX_NOME - 1] = '\0';
+
+    strncpy(nova_sala->pista, pista, MAX_PISTA - 1);
+    nova_sala->pista[MAX_PISTA - 1] = '\0';
+    
+    nova_sala->esquerda = NULL;
+    nova_sala->direita = NULL;
+    return nova_sala;
+}
+
+/**
+ * @brief Monta a estrutura da árvore binária que representa o mapa da mansão.
+ * @param raiz Ponteiro para o ponteiro da raiz da árvore.
+ */
+void montarMapa(Sala **raiz) {
+    printf("Montando o mapa da Mansao...\n");
+    
+    // Nível 0: Raiz (com pista)
+    *raiz = criarSala("Hall de Entrada", "A chave esta escondida proxima a algo verde.");
+
+    if (*raiz == NULL) return; 
+
+    // Nível 1
+    (*raiz)->esquerda = criarSala("Sala de Estar", ""); // Sem pista
+    (*raiz)->direita = criarSala("Cozinha", "O ultimo a cozinhar deixou a luva no quarto.");
+
+    // Nível 2
+    Sala *s_estar = (*raiz)->esquerda;
+    Sala *cozinha = (*raiz)->direita;
+
+    if (s_estar) {
+        s_estar->esquerda = criarSala("Biblioteca", "O livro sobre crimes tem uma pagina marcada.");
+        s_estar->direita = criarSala("Jardim", "A terra revolvida indica um enterro recente.");
+    }
+
+    if (cozinha) {
+        cozinha->esquerda = criarSala("Sala de Jantar", ""); // Sem pista
+        cozinha->direita = criarSala("Quarto Principal", "Um pedaco de tecido rasgado foi encontrado.");
+    }
+    
+    // Nível 3 (Folhas ou Penúltimo)
+    if (s_estar->esquerda) { // Biblioteca
+        s_estar->esquerda->esquerda = criarSala("Dispensa", "O veneno sumiu da prateleira."); // Folha
+    }
+    
+    if (s_estar->direita) { // Jardim
+        s_estar->direita->direita = criarSala("Piscina", "A agua da piscina esta ligeiramente turva."); // Folha
+    }
+    
+    if (cozinha->esquerda) { // Sala de Jantar
+        cozinha->esquerda->direita = criarSala("Adega", ""); // Folha
+    }
+    
+    printf("Mapa montado. A exploracao comeca no Hall de Entrada.\n");
+}
+
+/**
+ * @brief Libera a memória alocada para o mapa de salas.
+ * @param raiz Ponteiro para a raiz (ou sub-raiz) da árvore.
+ */
+void liberarMapa(Sala *raiz) {
+    if (raiz != NULL) {
+        liberarMapa(raiz->esquerda);
+        liberarMapa(raiz->direita);
+        free(raiz);
+    }
+}
+
+
+// ==============================================================================
+// FUNÇÃO DE EXPLORAÇÃO INTERATIVA COM COLETA DE PISTAS
+// ==============================================================================
+
+/**
+ * @brief Permite ao jogador explorar a mansão, coletando pistas e navegando.
+ * @param raiz_mapa A raiz da árvore do mapa.
+ * @param raiz_pistas Ponteiro para a raiz da BST de pistas.
+ */
+void explorarSalasComPistas(Sala *raiz_mapa, PistaNode **raiz_pistas) {
+    Sala *sala_atual = raiz_mapa;
+    char escolha;
+
+    printf("\n--- INICIO DA EXPLORACAO DETETIVE QUEST ---\n");
+    
+    // Loop principal de navegação
+    while (sala_atual != NULL) {
+        printf("\n======================================================\n");
+        printf("Voce esta no(a): %s\n", sala_atual->nome);
+        
+        // 1. Coleta de Pista, se existir
+        if (strlen(sala_atual->pista) > 0) {
+            printf("------------------------------------------------------\n");
+            printf("[PISTA ENCONTRADA]: %s\n", sala_atual->pista);
+            *raiz_pistas = inserirPista(*raiz_pistas, sala_atual->pista);
+            // Zera a pista na sala para evitar coleta duplicada
+            sala_atual->pista[0] = '\0';
+            printf("  Pista adicionada ao seu caderno de anotacoes.\n");
+            printf("------------------------------------------------------\n");
+        } else {
+            printf("[INFO]: Nenhuma pista a ser encontrada nesta sala.\n");
+        }
+
+        // 2. Verifica se a sala atual é um nó-folha (fim do caminho)
+        if (sala_atual->esquerda == NULL && sala_atual->direita == NULL) {
+            printf("\n[FIM DO CAMINHO]: Nao ha mais caminhos. Pressione 'S' para encerrar a exploracao neste ponto.\n");
+        }
+
+        // 3. Apresenta as opções de navegação
+        printf("\nOpcoes de caminho:\n");
+        if (sala_atual->esquerda) {
+            printf("  [E] Esquerda -> %s\n", sala_atual->esquerda->nome);
+        }
+        if (sala_atual->direita) {
+            printf("  [D] Direita -> %s\n", sala_atual->direita->nome);
+        }
+        printf("  [S] Sair da exploracao e analisar as pistas\n");
+
+        printf("Escolha seu caminho (E/D/S): ");
+        if (scanf(" %c", &escolha) != 1) {
+            while(getchar() != '\n'); // Limpa buffer
+            printf("[ERRO] Entrada invalida. Tente novamente.\n");
+            continue;
+        }
+
+        // 4. Processa a escolha
+        if (escolha == 'E' || escolha == 'e') {
+            if (sala_atual->esquerda != NULL) {
+                sala_atual = sala_atual->esquerda;
+            } else {
+                printf("[AVISO] Caminho para a esquerda nao existe. Escolha 'D' ou 'S'.\n");
+            }
+        } else if (escolha == 'D' || escolha == 'd') {
+            if (sala_atual->direita != NULL) {
+                sala_atual = sala_atual->direita;
+            } else {
+                printf("[AVISO] Caminho para a direita nao existe. Escolha 'E' ou 'S'.\n");
+            }
+        } else if (escolha == 'S' || escolha == 's') {
+            printf("\nSaindo da exploracao...\n");
+            break; 
+        } else {
+            printf("[ERRO] Opcao invalida. Por favor, escolha E, D ou S.\n");
+        }
+    }
+
+    printf("\n--- Exploracao Encerrada ---\n");
+}
+
+
+// ==============================================================================
+// FUNÇÃO PRINCIPAL
+// ==============================================================================
+
+/**
+ * @brief Função principal: monta o mapa, inicia a exploração e exibe as pistas.
+ */
+int main() {
+    Sala *mapa_mansao = NULL;      // Raiz da árvore de mapa
+    PistaNode *pistas_coletadas = NULL; // Raiz da BST de pistas
+
+    // 1. Monta o mapa da mansão
+    montarMapa(&mapa_mansao);
+
+    // 2. Inicia a exploração e coleta de pistas
+    if (mapa_mansao != NULL) {
+        explorarSalasComPistas(mapa_mansao, &pistas_coletadas);
+    } else {
+        printf("[ERRO FATAL]: Mapa nao foi criado. Encerrando.\n");
+        return 1;
+    }
+
+    // 3. Exibe o relatório de pistas
+    printf("\n\n######################################################\n");
+    printf("        RELATORIO FINAL DE PISTAS COLETADAS           \n");
+    printf("######################################################\n");
+
+    if (pistas_coletadas != NULL) {
+        printf("Pistas (em ordem alfabetica):\n");
+        exibirPistas(pistas_coletadas);
+    } else {
+        printf("Nenhuma pista coletada durante a exploracao.\n");
+    }
+    printf("######################################################\n");
+
+    // 4. Limpeza de memória
+    liberarMapa(mapa_mansao);
+    liberarPistas(pistas_coletadas);
+    printf("\nMemoria do mapa e pistas liberada. Programa encerrado.\n");
+
+    return 0;
+}

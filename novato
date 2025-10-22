@@ -1,0 +1,211 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// --- Constantes ---
+#define MAX_NOME 50
+
+// --- Estrutura da Sala (Nó da Árvore) ---
+typedef struct Sala {
+    char nome[MAX_NOME];    // Nome do cômodo
+    struct Sala *esquerda;  // Ponteiro para o cômodo à esquerda
+    struct Sala *direita;   // Ponteiro para o cômodo à direita
+} Sala;
+
+// --- Protótipos das Funções ---
+Sala* criarSala(const char *nome);
+void montarMapa(Sala **raiz);
+void explorarSalas(Sala *sala_atual);
+void liberarMapa(Sala *raiz);
+
+// -----------------------------------------------------------------------------
+// FUNÇÕES DE MANIPULAÇÃO DA ÁRVORE
+// -----------------------------------------------------------------------------
+
+/**
+ * @brief Cria dinamicamente uma nova Sala (nó da árvore) com o nome fornecido.
+ * Inicializa os ponteiros esquerda e direita como NULL.
+ * @param nome O nome do cômodo.
+ * @return Sala* Ponteiro para a nova sala criada. Retorna NULL em caso de falha de alocação.
+ */
+Sala* criarSala(const char *nome) {
+    Sala *nova_sala = (Sala*)malloc(sizeof(Sala));
+    if (nova_sala == NULL) {
+        perror("Erro ao alocar memoria para a sala");
+        return NULL;
+    }
+    // Copia o nome para o campo 'nome' da estrutura
+    strncpy(nova_sala->nome, nome, MAX_NOME - 1);
+    nova_sala->nome[MAX_NOME - 1] = '\0'; // Garante terminação nula
+    nova_sala->esquerda = NULL;
+    nova_sala->direita = NULL;
+    return nova_sala;
+}
+
+/**
+ * @brief Monta a estrutura da árvore binária que representa o mapa da mansão.
+ * @param raiz Ponteiro para o ponteiro da raiz da árvore.
+ */
+void montarMapa(Sala **raiz) {
+    printf("Montando o mapa da Mansao...\n");
+    
+    // Nível 0: Hall de Entrada (Raiz)
+    *raiz = criarSala("Hall de Entrada");
+
+    if (*raiz == NULL) return; // Se a raiz falhar, para a montagem
+
+    // Nível 1
+    (*raiz)->esquerda = criarSala("Sala de Estar");
+    (*raiz)->direita = criarSala("Cozinha");
+
+    // Nível 2
+    if ((*raiz)->esquerda) {
+        (*raiz)->esquerda->esquerda = criarSala("Biblioteca");
+        (*raiz)->esquerda->direita = criarSala("Jardim");
+    }
+
+    if ((*raiz)->direita) {
+        (*raiz)->direita->esquerda = criarSala("Sala de Jantar");
+        (*raiz)->direita->direita = criarSala("Quarto Principal");
+    }
+
+    // Nível 3 (Nós Folha)
+    if ((*raiz)->esquerda->esquerda) {
+        (*raiz)->esquerda->esquerda->esquerda = criarSala("Dispensa"); // Folha
+    }
+    
+    if ((*raiz)->esquerda->direita) {
+        (*raiz)->esquerda->direita->direita = criarSala("Piscina"); // Folha
+    }
+    
+    if ((*raiz)->direita->esquerda) {
+        (*raiz)->direita->esquerda->direita = criarSala("Adega"); // Folha
+    }
+
+    // Cômodos que terminam no Nível 2
+    // Sala de Jantar (direita->esquerda) tem apenas Adega à direita.
+    // Quarto Principal (direita->direita) é uma folha.
+    
+    printf("Mapa montado. A exploracao comeca no Hall de Entrada.\n");
+}
+
+/**
+ * @brief Libera a memória alocada para o mapa de salas, usando um percurso Pós-Ordem.
+ * @param raiz Ponteiro para a raiz (ou sub-raiz) da árvore.
+ */
+void liberarMapa(Sala *raiz) {
+    if (raiz == NULL) {
+        return;
+    }
+    // Libera recursivamente os filhos
+    liberarMapa(raiz->esquerda);
+    liberarMapa(raiz->direita);
+    
+    // Libera o nó pai
+    // printf("Liberando: %s\n", raiz->nome); // Opcional: para ver o processo de liberação
+    free(raiz);
+}
+
+// -----------------------------------------------------------------------------
+// FUNÇÃO DE EXPLORAÇÃO INTERATIVA
+// -----------------------------------------------------------------------------
+
+/**
+ * @brief Permite ao jogador explorar a mansão de forma interativa.
+ * A exploração termina quando o jogador chega a um nó-folha ou escolhe 's'.
+ * @param sala_atual Ponteiro para o cômodo onde o jogador está.
+ */
+void explorarSalas(Sala *sala_atual) {
+    Sala *proxima_sala = sala_atual;
+    char escolha;
+
+    printf("\n--- Inicio da Exploracao ---\n");
+    
+    // Loop principal de navegação
+    while (proxima_sala != NULL) {
+        sala_atual = proxima_sala; // Move para a nova sala
+        
+        printf("\nVoce esta no(a): %s\n", sala_atual->nome);
+
+        // Verifica se a sala atual é um nó-folha (sem mais caminhos)
+        if (sala_atual->esquerda == NULL && sala_atual->direita == NULL) {
+            printf("-------------------------------------------------------------------\n");
+            printf("Voce chegou a um beco sem saida! Nao ha mais caminhos a esquerda ou direita.\n");
+            printf("A investigacao neste caminho esta completa.\n");
+            printf("-------------------------------------------------------------------\n");
+            break; // Sai do loop
+        }
+
+        // Apresenta as opções de navegação
+        printf("Opcoes de caminho:\n");
+        if (sala_atual->esquerda) {
+            printf("  [E] Esquerda -> %s\n", sala_atual->esquerda->nome);
+        }
+        if (sala_atual->direita) {
+            printf("  [D] Direita -> %s\n", sala_atual->direita->nome);
+        }
+        printf("  [S] Sair da exploracao\n");
+
+        printf("Escolha seu caminho (E/D/S): ");
+        // Leitura de um único caractere
+        if (scanf(" %c", &escolha) != 1) {
+            // Limpa o buffer em caso de erro de leitura
+            while(getchar() != '\n');
+            printf("Entrada invalida. Tente novamente.\n");
+            continue;
+        }
+
+        proxima_sala = NULL; // Prepara para a próxima iteração
+
+        // Processa a escolha
+        if (escolha == 'E' || escolha == 'e') {
+            if (sala_atual->esquerda != NULL) {
+                proxima_sala = sala_atual->esquerda;
+            } else {
+                printf("Caminho para a esquerda nao existe a partir desta sala.\n");
+            }
+        } else if (escolha == 'D' || escolha == 'd') {
+            if (sala_atual->direita != NULL) {
+                proxima_sala = sala_atual->direita;
+            } else {
+                printf("Caminho para a direita nao existe a partir desta sala.\n");
+            }
+        } else if (escolha == 'S' || escolha == 's') {
+            printf("Saindo da exploracao da mansao...\n");
+            break; // Sai do loop
+        } else {
+            printf("Opcao invalida. Por favor, escolha E, D ou S.\n");
+        }
+    }
+
+    printf("\n--- Exploracao Encerrada ---\n");
+}
+
+// -----------------------------------------------------------------------------
+// FUNÇÃO PRINCIPAL
+// -----------------------------------------------------------------------------
+
+/**
+ * @brief Função principal: monta o mapa e inicia a exploração.
+ */
+int main() {
+    Sala *mapa_mansao = NULL; // Raiz da árvore (inicia como NULL)
+
+    // 1. Monta o mapa da mansão (cria a árvore)
+    montarMapa(&mapa_mansao);
+
+    // 2. Inicia a exploração a partir da raiz (Hall de Entrada)
+    if (mapa_mansao != NULL) {
+        explorarSalas(mapa_mansao);
+    } else {
+        printf("Nao foi possivel iniciar a exploracao: Mapa nao foi criado.\n");
+    }
+
+    // 3. Libera a memória alocada para evitar memory leaks
+    liberarMapa(mapa_mansao);
+    printf("Memoria do mapa liberada. Programa encerrado.\n");
+
+    return 0;
+}
+```
